@@ -150,6 +150,8 @@ class MessageService
                     ];
                 }
 
+                $group->touch();
+
                 $memberIds = GroupMember::where('group_id', $groupId)
                 ->where('user_id', '!=', $senderId)
                 ->where('is_delete', 0)
@@ -1463,6 +1465,7 @@ class MessageService
                 ->toArray();
 
             $groups = $this->groupRepo->model
+                ->select('groups.*')
                 ->where(function ($query) use ($userId, $memberGroupIds) {
                     $query->where('created_by', $userId);
 
@@ -1471,7 +1474,11 @@ class MessageService
                     }
                 })
                 ->with(['creator'])
-                ->orderByDesc('id')
+                ->addSelect([
+                    'last_message_at' => $this->messageRepo->model->selectRaw('MAX(created_at)')
+                        ->whereColumn('group_id', 'groups.id')
+                ])
+                ->orderByRaw('COALESCE(last_message_at, groups.created_at) DESC')
                 ->paginate($perPage, ['*'], 'page', $page);
 
             // Pending join requests per group (only for groups where this user is admin)
