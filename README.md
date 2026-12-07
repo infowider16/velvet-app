@@ -1,3 +1,99 @@
+# Velvet Backend (`velvet-admin`)
+
+## Production Server SSH Access & Deployment Guide
+
+The Velvet backend is hosted on a cPanel/WHM VPS (`velvet-app.com`, `/home/velvetapp/public_html`).  
+Password-based SSH login is disabled on the server—developers must use **SSH key authentication**.
+
+---
+
+### 1. Generate an SSH Key (if you don't already have one)
+
+On your local machine (macOS / Linux):
+
+```bash
+ssh-keygen -t ed25519 -C "your_email@example.com"
+```
+
+Copy your **public** key (`~/.ssh/id_ed25519.pub`):
+
+```bash
+cat ~/.ssh/id_ed25519.pub
+```
+
+> **Note:** Never share or commit your private key (`~/.ssh/id_ed25519`). Only share the `.pub` public key.
+
+---
+
+### 2. Authorize Your Public Key in cPanel
+
+You can authorize your public key in either of two ways:
+
+#### Option A: Via cPanel SSH Access UI
+1. Log in to **cPanel** → **Security → SSH Access → Manage SSH Keys**.
+2. Click **Import Key**, give it a name (e.g., `dev_mac`), leave the private key blank, and paste the contents of `~/.ssh/id_ed25519.pub` into the **Public Key** field.
+3. Click **Import**.
+4. Return to **Manage SSH Keys**, click **Manage** next to your key, and click **Authorize**.
+
+#### Option B: Directly via cPanel File Manager
+1. Open **cPanel → File Manager** and navigate to `/home/velvetapp/.ssh/`.
+2. Open `authorized_keys` → **Edit** (ensure permissions are `0600` on `authorized_keys` and `0700` on `.ssh`).
+3. Paste your public key (`ssh-ed25519 ...`) on a **new line** at the bottom and click **Save Changes**.
+
+---
+
+### 3. Connect via SSH
+
+```bash
+ssh -i ~/.ssh/id_ed25519 velvetapp@velvet-app.com
+```
+
+Once connected, navigate to the Laravel root:
+
+```bash
+cd /home/velvetapp/public_html
+```
+
+---
+
+### 4. Common Developer Commands
+
+#### Deploy / Update a File via `scp` (with Backup)
+```bash
+# 1. Back up the existing file on the server
+ssh -i ~/.ssh/id_ed25519 velvetapp@velvet-app.com \
+  "cp /home/velvetapp/public_html/app/Services/MessageService.php /home/velvetapp/public_html/app/Services/MessageService.php.bak_$(date +%Y%m%d)"
+
+# 2. Upload the updated file
+scp -i ~/.ssh/id_ed25519 app/Services/MessageService.php \
+  velvetapp@velvet-app.com:/home/velvetapp/public_html/app/Services/MessageService.php
+
+# 3. Verify PHP syntax on the server
+ssh -i ~/.ssh/id_ed25519 velvetapp@velvet-app.com \
+  "php -l /home/velvetapp/public_html/app/Services/MessageService.php"
+```
+
+#### Inspect Logs & Server Status
+```bash
+# Tail Laravel logs
+ssh -i ~/.ssh/id_ed25519 velvetapp@velvet-app.com "tail -n 50 /home/velvetapp/public_html/storage/logs/laravel.log"
+
+# Check server load, memory, and disk
+ssh -i ~/.ssh/id_ed25519 velvetapp@velvet-app.com "uptime && free -h && df -h /home/velvetapp"
+
+# Check git status on production
+ssh -i ~/.ssh/id_ed25519 velvetapp@velvet-app.com "cd /home/velvetapp/public_html && git status -s"
+```
+
+#### Clear / Refresh Laravel Caches
+```bash
+ssh -i ~/.ssh/id_ed25519 velvetapp@velvet-app.com "cd /home/velvetapp/public_html && php artisan optimize:clear"
+```
+
+> **Note on System Administration:** The `velvetapp` SSH account runs inside `jailshell` (user-level access). System-level tasks such as updating Exim, restarting `php-fpm`/`httpd`/`mysql`, or viewing all root processes (`top`/`ps aux` across all users) require **`root` SSH** or **WHM** access.
+
+---
+
 <p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
 
 <p align="center">
