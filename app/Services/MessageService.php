@@ -3407,18 +3407,10 @@ class MessageService
                 ];
             }
 
-            // Get all members before deleting
-            $memberIds = GroupMember::where('group_id', $groupId)
-                ->pluck('user_id');
-
             // Permanently delete all messages in this group
             $this->messageRepo->model
                 ->where('group_id', $groupId)
                 ->delete();
-
-            // Delete members and the group itself so it disappears for all members
-            GroupMember::where('group_id', $groupId)->delete();
-            $this->groupRepo->model->where('id', $groupId)->delete();
 
             $this->chatSocketService->trigger(
                 'groupdetail-' . $groupId,
@@ -3428,19 +3420,6 @@ class MessageService
                     'status' => true,
                 ]
             );
-
-            $deleteGroupPayload = [
-                'group_id' => $groupId,
-                'message' => __('message.group_deleted_successfully'),
-            ];
-
-            foreach ($memberIds as $memberId) {
-                $this->chatSocketService->trigger(
-                    'chat-user-' . $memberId,
-                    'group.deleted',
-                    $deleteGroupPayload
-                );
-            }
             return [
                 'data' => [],
                 'message' => __('message.group_messages_deleted_by_admin')
